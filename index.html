@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nhà Gươl Văn Hóa Dân Tộc Cơ Tu - Trường Sơn Huyền Thoại</title>
+  <link rel="stylesheet" href="css/style.css">
+  
+  <!-- Import Map cho Three.js và Addons (Hỗ trợ 100% Offline mượt mà) -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./libs/three.module.js",
+      "three/addons/": "./libs/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <!-- Container chứa WebGL Canvas 3D -->
+  <div id="canvas-container"></div>
+
+  <!-- Tâm ngắm góc nhìn thứ nhất (FPS Crosshair) -->
+  <div id="crosshair"></div>
+
+  <!-- Thanh thông tin & điều hướng trên cùng (Top Bar) -->
+  <header id="top-bar">
+    <div class="gallery-branding">
+      <div class="gallery-title">NHÀ GƯƠL VĂN HÓA DÂN TỘC CƠ TU</div>
+      <div class="gallery-sub">KHÔNG GIAN DI SẢN KIẾN TRÚC, TRANG PHỤC & PHONG TỤC ĐẠI NGÀN TRƯỜNG SƠN</div>
+    </div>
+
+    <div class="top-actions">
+      <!-- Hiển thị FPS thời gian thực -->
+      <div class="fps-pill fps-green" id="fps-counter" title="Tốc độ khung hình trên giây (FPS)">60 FPS</div>
+
+      <!-- Bộ đếm Sao và Danh hiệu người chơi -->
+      <div class="btn-pill star-badge-pill" id="star-tracker" title="Tổng số sao bạn đạt được khi trả lời đúng các câu đố văn hóa">
+        ⭐ <span id="star-count">0</span> <span class="badge-separator">•</span> <span id="star-rank-badge">Khách Tham Quan</span>
+      </div>
+
+      <!-- Chuyển đổi Góc Nhìn Thứ 1 / Thứ 3 -->
+      <button class="btn-pill" id="camera-view-toggle-btn" title="Chuyển đổi giữa Góc Nhìn Thứ 1 và Thứ 3 (Phím V)">
+        👁️ <span class="btn-text">Góc Nhìn: Thứ 1 [V]</span>
+      </button>
+
+      <!-- Shop Gacha Trang Phục Cơ Tu -->
+      <button class="btn-pill primary" id="shop-toggle-btn" title="Mở Shop Gacha & Tủ Đồ Trang Phục Cơ Tu (Phím G)">
+        👘 <span class="btn-text">Shop Gacha [G]</span>
+      </button>
+
+      <!-- Bật/Tắt Cụm Nút Di Chuyển Trên Màn Hình -->
+      <button class="btn-pill" id="toggle-osd-btn" title="Hiện hoặc Ẩn cụm nút điều khiển di chuyển ảo trên màn hình">
+        🎮 <span class="btn-text">Phím Ảo</span>
+      </button>
+
+      <!-- Tối ưu hiệu năng: Đồ họa Mượt / Cao -->
+      <button class="btn-pill" id="quality-toggle-btn" title="Chuyển đổi giữa chế độ Đồ Họa Cao và Tối Ưu Mượt (Tăng FPS)">
+        ⚡ <span class="btn-text">Đồ Họa: Cao</span>
+      </button>
+
+      <!-- Âm thanh -->
+      <button class="btn-pill" id="audio-toggle-btn" title="Bật/Tắt âm thanh môi trường và bước chân">
+        🔊 <span class="btn-text">Âm Thanh</span>
+      </button>
+
+      <!-- Trợ giúp -->
+      <button class="btn-pill" id="help-toggle-btn" title="Xem hướng dẫn điều khiển">
+        ❓ <span class="btn-text">Trợ Giúp</span>
+      </button>
+
+      <!-- Toàn màn hình -->
+      <button class="btn-pill" id="fullscreen-toggle-btn" title="Toàn màn hình (Phím F)">
+        ⛶
+      </button>
+    </div>
+  </header>
+
+  <!-- Bản đồ thu nhỏ Radar (Mini-map) -->
+  <div id="minimap-container" title="Nhấp vào bất kỳ điểm nào trên bản đồ để Dịch Chuyển Tức Thời!">
+    <div class="minimap-header">SƠ ĐỒ NHÀ GƯƠL (CLICK ĐỂ BAY)</div>
+    <canvas id="minimap-canvas"></canvas>
+    <div class="minimap-legend">
+      <div class="legend-item"><span class="dot player"></span>Bạn</div>
+      <div class="legend-item"><span class="dot pedestal"></span>Bục 3D</div>
+      <div class="legend-item"><span class="dot frame"></span>Ảnh Cơ Tu</div>
+    </div>
+  </div>
+
+  <!-- HUD Nhắc nhở tương tác khi đi dạo gần hiện vật -->
+  <div id="hud-prompt">
+    <span class="hud-key">E</span> Xem tác phẩm & Nhận Sao
+  </div>
+
+  <!-- CỤM NÚT DI CHUYỂN VÀ XOAY GÓC NHÌN TRÊN MÀN HÌNH (ON-SCREEN CONTROLS) -->
+  <div id="on-screen-controls">
+    <!-- Cụm D-Pad điều hướng di chuyển (Trái) -->
+    <div class="osd-dpad">
+      <div class="dpad-row">
+        <button class="virtual-btn dpad-btn" id="btn-mv-up" title="Tiến lên (W / Mũi tên lên)">
+          <span class="btn-icon">▲</span>
+          <span class="btn-label">TIẾN</span>
+        </button>
+      </div>
+      <div class="dpad-row middle">
+        <button class="virtual-btn dpad-btn" id="btn-mv-left" title="Sang trái (A / Mũi tên trái)">
+          <span class="btn-icon">◀</span>
+          <span class="btn-label">TRÁI</span>
+        </button>
+        <button class="virtual-btn sprint-btn" id="btn-mv-sprint" title="Chạy nhanh (Shift)">
+          <span class="btn-icon">⚡</span>
+          <span class="btn-label">CHẠY</span>
+        </button>
+        <button class="virtual-btn dpad-btn" id="btn-mv-right" title="Sang phải (D / Mũi tên phải)">
+          <span class="btn-icon">▶</span>
+          <span class="btn-label">PHẢI</span>
+        </button>
+      </div>
+      <div class="dpad-row">
+        <button class="virtual-btn dpad-btn" id="btn-mv-down" title="Lùi lại (S / Mũi tên xuống)">
+          <span class="btn-icon">▼</span>
+          <span class="btn-label">LÙI</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Cụm Nút Xoay Camera & Tương tác Xem (Phải) -->
+    <div class="osd-actions">
+      <div class="action-row">
+        <button class="virtual-btn rot-btn" id="btn-zoom-in" title="Phóng to Camera (Cuộn lên / Phím +)">
+          <span class="btn-icon">🔍+</span>
+          <span class="btn-label">PHÓNG TO</span>
+        </button>
+        <button class="virtual-btn rot-btn" id="btn-zoom-out" title="Thu nhỏ Camera (Cuộn xuống / Phím -)">
+          <span class="btn-icon">🔍-</span>
+          <span class="btn-label">THU NHỎ</span>
+        </button>
+      </div>
+      <div class="action-row">
+        <button class="virtual-btn rot-btn" id="btn-rot-left" title="Quay nhìn sang trái">
+          <span class="btn-icon">⟲</span>
+          <span class="btn-label">QUAY TRÁI</span>
+        </button>
+        <button class="virtual-btn rot-btn" id="btn-rot-right" title="Quay nhìn sang phải">
+          <span class="btn-icon">⟳</span>
+          <span class="btn-label">QUAY PHẢI</span>
+        </button>
+      </div>
+      <div class="action-row">
+        <button class="virtual-btn interact-main-btn" id="btn-mv-interact" title="Xem chi tiết & Trả lời câu hỏi (Phím E)">
+          <span class="btn-icon">👁️</span>
+          <span class="btn-label">XEM CHI TIẾT [E]</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast thông báo nhận Sao -->
+  <div id="star-toast"></div>
+
+
+
+  <!-- ==========================================
+       MODAL 1: XEM CHI TIẾT HIỆN VẬT & ĐỐ VUI NHẬN SAO
+       ========================================== -->
+  <div class="modal-overlay" id="inspect-modal">
+    <div class="modal-container">
+      <div class="modal-header">
+        <h3 id="inspect-header-title">Di Sản Văn Hóa Cơ Tu - Chi Tiết & Khám Phá</h3>
+        <button class="modal-close-btn" title="Đóng [Esc]">&times;</button>
+      </div>
+      <div class="inspect-layout">
+        <div class="inspect-viewer-col">
+          <div id="inspector-3d-wrapper">
+            <canvas id="inspector-canvas"></canvas>
+            <div class="viewer-hint">Kéo chuột trái để xoay 360° • Cuộn chuột phóng to/thu nhỏ</div>
+          </div>
+          <div id="inspector-2d-wrapper" style="display: none;">
+            <img id="inspect-img-preview" src="" alt="Cotu Artwork Preview">
+          </div>
+        </div>
+
+        <div class="inspect-info-col">
+          <div class="inspect-meta">
+            <span class="type-badge" id="inspect-type-badge">Tư Liệu Văn Hóa</span>
+            <h2 class="inspect-title" id="inspect-title">Tên Tác Phẩm</h2>
+            <div class="inspect-sub">Nguồn gốc: <span id="inspect-artist">Nghệ nhân Cơ Tu</span> (<span id="inspect-year">Di sản</span>)</div>
+            <div class="medium-label">Thể loại: <span id="inspect-medium">Ảnh tư liệu thực địa</span></div>
+            <p class="inspect-desc" id="inspect-desc">Mô tả tác phẩm chi tiết...</p>
+          </div>
+
+          <!-- KHUNG CÂU ĐỐ NHẬN SAO -->
+          <div id="inspect-quiz-container"></div>
+
+          <div class="inspect-actions">
+            <button class="btn-pill modal-close-btn-action" style="flex: 1;" onclick="document.getElementById('inspect-modal').classList.remove('active');">
+              Đóng [Esc]
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL 2: BẢNG QUẢN LÝ TRIỂN LÃM & TẢI LÊN (CURATOR)
+       ========================================== -->
+  <div class="modal-overlay" id="curator-modal">
+    <div class="modal-container">
+      <div class="modal-header">
+        <h3>🏛️ Quản Lý Hiện Vật Nhà Gươl Cơ Tu & Tải Lên Tùy Biến</h3>
+        <button class="modal-close-btn" title="Đóng [Esc]">&times;</button>
+      </div>
+
+      <div class="curator-toolbar">
+        <div class="curator-tabs">
+          <button class="curator-tab-btn active" data-tab="pedestals">📦 Bục Hiện Vật 3D (6)</button>
+          <button class="curator-tab-btn" data-tab="frames">🖼️ Khung Ảnh Văn Hóa (8)</button>
+        </div>
+
+        <div class="curator-global-actions">
+          <button class="btn-sm" id="curator-export-btn" title="Xuất file cấu hình để lưu trữ">
+            📥 Xuất File Cấu Hình (JSON)
+          </button>
+          <label class="btn-sm" style="cursor: pointer;" title="Nạp file cấu hình đã lưu">
+            📤 Nhập Cấu Hình
+            <input type="file" id="curator-import-input" accept=".json" style="display: none;">
+          </label>
+          <button class="btn-sm" id="curator-reset-all-btn" style="color: var(--danger);" title="Khôi phục nguyên bản">
+            ↺ Đặt Lại Mặc Định
+          </button>
+        </div>
+      </div>
+
+      <div class="curator-scroll-area">
+        <div class="curator-grid" id="curator-pedestals-view"></div>
+        <div class="curator-grid" id="curator-frames-view" style="display: none;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL 3: TRỢ GIÚP & HƯỚNG DẪN (HELP)
+       ========================================== -->
+  <div class="modal-overlay" id="help-modal">
+    <div class="modal-container">
+      <div class="modal-header">
+        <h3>Hướng Dẫn Khám Phá Văn Hóa Cơ Tu & Thu Thập Sao ⭐</h3>
+        <button class="modal-close-btn" title="Đóng">&times;</button>
+      </div>
+      <div class="help-list">
+        <div class="help-item">
+          <div class="help-icon">🎮</div>
+          <div>
+            <strong>Các Cách Di Chuyển Mượt Mà:</strong><br>
+            - <strong>Cách 1</strong>: Dùng cụm phím <strong>W, A, S, D</strong> hoặc 4 phím mũi tên.<br>
+            - <strong>Cách 2</strong>: Nhấp vào <strong>Cụm nút ảo</strong> ở góc dưới màn hình.<br>
+            - <strong>Cách 3</strong>: Nhấp chuột vào bất cứ điểm nào trên <strong>Bản đồ Radar</strong> để bay ngay đến đó!
+          </div>
+        </div>
+        <div class="help-item">
+          <div class="help-icon">⭐</div>
+          <div>
+            <strong>Trả Lời Câu Hỏi & Nhận Sao ⭐:</strong><br>
+            Tiến lại gần từng bức ảnh hoặc hiện vật 3D và bấm <strong>[E]</strong> (hoặc bấm nút "XEM CHI TIẾT [E]" trên màn hình) để đọc chú thích và trả lời 3 câu hỏi văn hóa, thu thập tối đa 42 Sao! Bấm <strong>[V]</strong> để đổi Góc nhìn Thứ 1 / Thứ 3.
+          </div>
+        </div>
+        <div class="help-item">
+          <div class="help-icon">⚡</div>
+          <div>
+            <strong>Tối Ưu Đồ Họa & Tăng Tốc Độ:</strong><br>
+            Bấm nút <strong>⚡ Đồ Họa</strong> ở góc trên để chuyển đổi giữa chế độ <em>Cao</em> (bóng đổ mềm mại) và chế độ <em>Mượt</em> (tăng tối đa tốc độ khung hình).
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL 4: SHOP GACHA & TỦ ĐỒ TRANG PHỤC CƠ TU
+       ========================================== -->
+  <div class="modal-overlay" id="shop-modal">
+    <div class="modal-container shop-modal-container">
+      <div class="modal-header">
+        <h3>👘 Shop Gacha &amp; Tủ Đồ Trang Phục Dân Tộc Cơ Tu</h3>
+        <button class="modal-close-btn" title="Đóng [Esc]">&times;</button>
+      </div>
+      <div class="shop-layout">
+        <div class="shop-preview-col">
+          <div class="gender-selector-bar">
+            <span class="gender-label">👤 Giới tính:</span>
+            <button type="button" class="gender-btn active" id="gender-male-btn">👨 Nam</button>
+            <button type="button" class="gender-btn" id="gender-female-btn">👩 Nữ</button>
+          </div>
+          <div class="shop-preview-box">
+            <canvas id="shop-preview-canvas"></canvas>
+          </div>
+          <div class="shop-preview-meta">
+            <span class="rarity-badge rarity-common" id="shop-preview-rarity">Phổ Thông</span>
+            <h3 id="shop-preview-name">Trang Phục Thường Ngày</h3>
+            <p id="shop-preview-desc">Mô tả trang phục...</p>
+          </div>
+          <div class="shop-color-picker" id="shop-color-picker"></div>
+          <div class="shop-preview-actions">
+            <button class="btn-pill primary" id="shop-equip-btn" style="flex: 1;">👘 Mặc Trang Phục Này</button>
+            <button class="btn-pill" id="shop-try-tps-btn" title="Đóng và xem nhân vật ở góc nhìn thứ 3">🎥 Góc Nhìn Thứ 3</button>
+          </div>
+        </div>
+
+        <div class="shop-gacha-col">
+          <div class="shop-tabs-bar">
+            <button type="button" class="shop-tab-btn active" id="shop-tab-costumes">👘 Trang Phục (6)</button>
+            <button type="button" class="shop-tab-btn" id="shop-tab-spirits">✨ Tinh Linh (6)</button>
+          </div>
+          <div class="gacha-wallet-bar">
+            <div>
+              <strong>Số Sao Khả Dụng:</strong>
+              <span class="wallet-stars">⭐ <span id="shop-available-stars">3</span></span>
+            </div>
+            <div class="gacha-hint">Trả lời câu hỏi ở hiện vật để kiếm thêm Sao!</div>
+          </div>
+
+          <div class="gacha-roll-box">
+            <button class="btn-pill primary gacha-btn" id="gacha-roll-1-btn">
+              🎲 Quay 1 Lần (2 ⭐)
+            </button>
+            <button class="btn-pill primary gacha-btn gacha-btn-multi" id="gacha-roll-3-btn">
+              ✨ Quay 3 Lần (5 ⭐)
+            </button>
+          </div>
+
+          <div id="gacha-result-banner" style="display: none;"></div>
+
+          <div class="shop-wardrobe-title" id="shop-wardrobe-title">Tủ Đồ Trang Phục Cơ Tu (6 Bộ)</div>
+          <div class="shop-costumes-grid" id="shop-costumes-grid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Script Khởi Động Nhà Gươl -->
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

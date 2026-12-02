@@ -1,0 +1,6 @@
+THƯ MỤC CHỨA MÔ HÌNH 3D (.GLB / .GLTF)
+-----------------------------------------------
+1. Bạn có thể chép các file mô hình 3D định dạng .glb hoặc .gltf vào thư mục này.
+2. Hoặc tiện lợi nhất: Mở bảo tàng lên, bấm phím [M] và kéo thả trực tiếp file 3D vào bục bạn muốn!
+3. Nếu muốn cố định trong code: Mở file 'gallery-config.js' và điền:
+   modelUrl: 'assets/models/ten_file.glb'
